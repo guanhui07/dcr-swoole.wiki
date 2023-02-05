@@ -85,7 +85,7 @@ class UserModel extends Model
     #[RequestMapping(methods: "GET , POST", path:"/test/config")]
     public function config()
     {
-        //
+        //di()->get(Config::class)->get('app.debug');
         return $this->config->get('app.debug');
     }
 ```
