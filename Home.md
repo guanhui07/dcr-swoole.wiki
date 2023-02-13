@@ -1,4 +1,26 @@
-Welcome to the dcr-swoole wiki!
+# 基于Swoole 实现的框架
+
+
+-  laravel orm 
+-  restful route
+-  predis
+-  guzzle
+-  monolog
+- http websocket
+- rabbitmq
+- container
+- event
+- middleware 支持注解配置中间件
+- validate
+- crontab
+- command
+- collection
+- carbon
+- dotenv config
+- 支持注解配置路由 注解配置中间件
+- aop 切面
+- process 
+
 ### 安装
 ```
 composer create-project dcrswoole/framework skeleton
@@ -42,6 +64,8 @@ php migrate.php migrations:migrate
 ### container
 
 ```
+use DcrSwoole\Utils\ApplicationContext;
+
 ApplicationContext::getContainer()
 或 di()
 
@@ -57,6 +81,7 @@ ApplicationContext::getContainer()
         return 'hello';
     }
 ```
+
 
 ## 路由注解 和 中间件注解 以及Inject注解  使用
 ```php
@@ -85,9 +110,27 @@ class MiddlewareController extends Controller
 }
 ```
 
+## 多个中间件注解
+```php
+    use App\Middleware\AuthMiddleware;
+    use App\Middleware\TestMiddleware;
+    use DcrSwoole\Annotation\Mapping\Middlewares;
+    use DcrSwoole\Annotation\Mapping\RequestMapping;
+
+    #[RequestMapping(methods: "GET , POST", path:"/test/middleware")]
+    #[Middlewares(AuthMiddleware::class, TestMiddleware::class)]
+    public function test(): string
+    {
+        return 'ok';
+    }
+```
+
 
 ## 从容器 拿对象 获取 参数
 ```php
+use DcrSwoole\Utils\ApplicationContext;
+
+
 //->all()  ->get()  ->post() 等方法
 ApplicationContext::getContainer()->get(Request::class)->all();
 //di()->(Request::class)->all();
@@ -95,6 +138,9 @@ ApplicationContext::getContainer()->get(Request::class)->all();
 
 ## redis 操作
 ```php
+use DcrSwoole\Utils\ApplicationContext;
+
+
 ApplicationContext::getContainer()->get(DataRedis::class);
 //->setex ->get ->del ->setnx 等方法 和predis一致
 ```
@@ -106,17 +152,25 @@ ApplicationContext::getContainer()->get(DataRedis::class);
 declare(strict_types=1);
 
 namespace App\Model;
-use Guanhui07\SwooleDatabase\Adapter\Model;
+
+use DcrSwoole\DbConnection\Model;
+/**
+ * Class UserModel
+ * @see https://github.com/illuminate/database
+ * @property int $id
+ * @property string $created_at
+ */
 class UserModel extends Model
 {
     protected $table = 'user';
 }
 
+
 ```
 
 ### 控制器validate
 ```php
-   #[RequestMapping(methods: "GET , POST", path:"/test/test4")]
+    #[RequestMapping(methods: "GET , POST", path:"/test/test4")]
     public function test4($request, $response)
     {
         $validate = Validation::check($this->request->post ?? [], [
@@ -133,7 +187,7 @@ class UserModel extends Model
         // $postData = $v->all(); // 原始数据
         $safeData = $validate->getSafeData(); // 验证通过的安全数据
 
-        return $safeData
+        return $safeData;
     }
 ```
 
@@ -162,7 +216,7 @@ class TestMiddleware implements MiddlewareInterface
     public function handle()
     {
         return static function ($request, $next) {
-            $data = Request::instance()->get;
+            $data = di()->get(Request::class)->get();
 //            throw new RuntimeException('test middlere error');
             return $next->handle($request);
         };
@@ -187,13 +241,12 @@ use Inhere\Console\IO\Output;
 use Toolkit\PFlag\FlagsParser;
 
 /**
- * Class Test2
  * @package app\Console\Command
- * php artisan test2
+ * php artisan test
  */
-class Test2 extends \Inhere\Console\Command
+class TestCommand extends \Inhere\Console\Command
 {
-    protected static string $name = 'test2';
+    protected static string $name = 'test';
 
     protected static string $desc = 'print system ENV information';
 
@@ -273,6 +326,7 @@ class TestEvent extends Event
 <?php
 namespace App\Listener;
 use App\Event\TestEvent;
+use App\Listener\Contract\BaseListenerInterface;
 class TestEventListener implements BaseListenerInterface
 {
     /**
@@ -311,13 +365,48 @@ class TestEventListener implements BaseListenerInterface
             'test' => 23,
         ];
         $dispatcher = EventInstance::instance();
-    $dispatcher->dispatch(new TestEvent($params), TestEvent::NAME);
+        $dispatcher->dispatch(new TestEvent($params), TestEvent::NAME);
     }
 ```
 
+## 切面 aop
+```php
+<?php
+namespace App\Aspect;
 
-## 更多文档
-[https://github.com/guanhui07/dcr-swoole/wiki](https://github.com/guanhui07/dcr-swoole/wiki/Home-Page)
+use App\Service\UserService;
+use Hyperf\Di\Aop\ProceedingJoinPoint;
+use Hyperf\Di\Exception\Exception;
+
+/**
+ * 需要再config/config 文件配置 切面类  
+ */
+class DebugAspect
+{
+    //要切入的方法 
+    public array $classes = [
+        UserService::class . '::first',
+    ];
+
+    /**
+     * 测试切面
+     * @param ProceedingJoinPoint $proceedingJoinPoint
+     * @return mixed
+     */
+    public function process(ProceedingJoinPoint $proceedingJoinPoint)
+    {
+        var_dump(11);
+        try {
+            return $proceedingJoinPoint->process();
+        } catch (Exception $e) {
+        }
+    }
+}
+
+```
+
+## 文档
+[https://github.com/guanhui07/dcr-swoole/tree/master/doc](https://github.com/guanhui07/dcr-swoole/tree/master/doc)
 
 ### 更多例子查看 代码demo
 
@@ -430,6 +519,7 @@ Transfer/sec:     11.83MB
     "spatie/image": "^2.2",   
     "symfony/finder": "^5.0",   symfony finder
     "vlucas/phpdotenv": "^5.4"  dotenv读取 
+     "hyperf/aop-integration": " ^1.1",    aop切面支持 
 ```
 
 ## 关联
@@ -447,3 +537,22 @@ https://github1s.com/laravel/laravel
 https://github.com/SerendipitySwow/Serendipity-job
 
 https://github.com/sunsgneayo/annotation 路由注解参考
+
+
+### todo:
+类似`hyperf`实现 Command Crontab AutoController Cacheable 等注解
+
+
+## 我的其他包：
+https://github.com/guanhui07/dcr  借鉴Laravel实现的 PHP Framework ，FPM模式、websocket使用的workerman、支持容器、PHP8特性attributes实现了路由注解、中间件注解、Laravel Orm等特性
+
+https://github.com/guanhui07/redis Swoole模式下 Redis连接池
+
+https://github.com/guanhui07/facade  facade、门面 fpm模式下可使用
+
+https://github.com/guanhui07/dcr-swoole-crontab 基于swoole实现的crontab秒级定时任务
+
+https://github.com/guanhui07/database  基于 illuminate/database 做的连接池用于适配Swoole的协程环境
+
+https://github.com/guanhui07/dcr-swoole  高性能PHP Framework ，Cli模式，基于Swoole实现，常驻内存，协程框架，支持容器、切面、PHP8特性attributes实现了路由注解、中间件注解、支持Laravel Orm等特性
+
